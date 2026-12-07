@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#1f3a5f">
+<title>Taleopptak – treningsdata</title>
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#fff; --ink:#1b1f24; --muted:#6b7280; --line:#e5e1d8;
+    --pri:#1f3a5f; --rec:#c2352b; --ok:#1f7a4d; --warn:#b7791f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;margin:0;font-weight:600;flex:1}
+  header .count{font-size:14px;opacity:.9}
+  nav{display:flex;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:44px;z-index:4}
+  nav button{flex:1;border:0;background:none;padding:13px 4px;font-size:15px;color:var(--muted);border-bottom:3px solid transparent}
+  nav button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+  main{padding:14px;max-width:640px;margin:0 auto 80px}
+  section{display:none} section.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .phrase{font-size:30px;line-height:1.25;font-weight:600;min-height:3.2em;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px}
+  .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:14px}
+  .big{width:100%;border:0;border-radius:16px;padding:26px 10px;font-size:24px;font-weight:700;color:#fff;background:var(--rec);margin:6px 0}
+  .big.stop{background:#222}
+  .big:disabled{opacity:.4}
+  .row{display:flex;gap:10px;margin-top:10px}
+  .row>button{flex:1}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:16px 8px;font-size:17px;color:var(--ink)}
+  .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .btn:disabled{opacity:.4}
+  .meter{height:14px;background:#eee;border-radius:7px;overflow:hidden;margin:10px 0 4px}
+  .meter>div{height:100%;width:0;background:var(--ok);transition:width .06s}
+  .hint{font-size:14px;color:var(--muted);min-height:1.3em}
+  .hint.warn{color:var(--warn)} .hint.bad{color:var(--rec)}
+  label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+  input[type=text],textarea,select{width:100%;font-size:18px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-family:inherit}
+  textarea{min-height:90px}
+  .clip{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .clip:last-child{border-bottom:0}
+  .clip .t{flex:1;font-size:16px}
+  .clip .t small{display:block;color:var(--muted);font-size:12px}
+  .clip .t.missing{color:var(--rec)}
+  .ic{border:1px solid var(--line);background:#fff;border-radius:10px;width:46px;height:46px;font-size:18px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2f7;color:var(--pri);font-size:12px;margin-left:6px}
+  .startmic{text-align:center}
+  .startmic p{color:var(--muted)}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  #modal.on{display:flex}
+  #modal .sheet{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%}
+  #toast.on{opacity:1}
+  h2{font-size:18px;margin:0 0 6px}
+  .progress{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin-top:8px}
+  .progress>div{height:100%;background:var(--pri)}
+</style>
+</head>
+<body>
+<header><h1>Taleopptak</h1><span class="count" id="hdrCount">0 opptak</span></header>
+<nav>
+  <button data-tab="rec" class="on">Fraser</button>
+  <button data-tab="free">Fri tale</button>
+  <button data-tab="list">Opptak</button>
+  <button data-tab="set">Mer</button>
+</nav>
+<main>
+
+  <!-- Mic start -->
+  <div class="card startmic" id="micCard">
+    <h2>Start mikrofonen</h2>
+    <p>Koble til hodetelefon-mikrofonen først. Trykk så på knappen og godta tilgang til mikrofonen.</p>
+    <button class="btn pri" id="btnMic" style="width:100%">🎤 Start mikrofon</button>
+  </div>
+
+  <!-- FRASER -->
+  <section id="tab-rec" class="on">
+    <div class="card">
+      <div class="meta"><span id="phIdx">Frase 1 av 1</span><span id="phTakes">0 opptak av denne</span></div>
+      <div class="phrase" id="phText">…</div>
+      <div class="meter"><div id="meter1"></div></div>
+      <div class="hint" id="hint1"></div>
+      <button class="big" id="btnRec1" disabled>● Ta opp</button>
+      <div class="row">
+        <button class="btn" id="btnPlay1" disabled>▶ Hør</button>
+        <button class="btn" id="btnRedo1" disabled>↺ Slett siste</button>
+        <button class="btn" id="btnEdit1" disabled>✎ Rett tekst</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnPrev">‹ Forrige</button>
+        <button class="btn pri" id="btnNext">Neste ›</button>
+      </div>
+      <div class="progress"><div id="phProg" style="width:0"></div></div>
+    </div>
+    <p class="hint">Tips: Si frasen slik det faller naturlig. Det er fint med flere opptak av samme frase. Har han sagt noe annet enn det som står, trykk «Rett tekst» og skriv det han faktisk sa.</p>
+  </section>
+
+  <!-- FRI TALE -->
+  <section id="tab-free">
+    <div class="card">
+      <h2>Fri tale</h2>
+      <p class="hint">Ta opp noe han sier helt fritt. Etterpå skriver en som forstår ham, ned nøyaktig hva han sa. Dette er svært verdifulle treningsdata.</p>
+      <div class="meter"><div id="meter2"></div></div>
+      <div class="hint" id="hint2"></div>
+      <button class="big" id="btnRec2" disabled>● Ta opp</button>
+      <div class="row"><button class="btn" id="btnPlay2" disabled>▶ Hør</button><button class="btn" id="btnDel2" disabled>🗑 Forkast</button></div>
+      <label for="freeText">Hva sa han? (skriv nøyaktig)</label>
+      <textarea id="freeText" placeholder="Skriv det han sa …"></textarea>
+      <div class="row"><button class="btn ok" id="btnSave2" disabled>✓ Lagre</button></div>
+    </div>
+  </section>
+
+  <!-- LISTE -->
+  <section id="tab-list">
+    <div class="card">
+      <h2>Alle opptak</h2>
+      <div class="hint" id="listSum"></div>
+      <div id="clipList"></div>
+    </div>
+  </section>
+
+  <!-- MER -->
+  <section id="tab-set">
+    <div class="card">
+      <h2>Eksporter</h2>
+      <p class="hint">Lagrer alle opptak med tekst som én ZIP-fil (WAV 16 kHz + metadata.csv), klar for trening av talemodellen. Eksporter jevnlig som sikkerhetskopi, for opptakene ligger bare i denne nettleseren.</p>
+      <button class="btn pri" id="btnExport" style="width:100%">⬇ Last ned ZIP</button>
+      <div class="hint" id="expInfo"></div>
+    </div>
+    <div class="card">
+      <h2>Innstillinger</h2>
+      <label for="speaker">Navn eller kode for taleren</label>
+      <input type="text" id="speaker" placeholder="f.eks. per">
+      <label for="micSel">Mikrofon</label>
+      <select id="micSel"><option value="">Standard</option></select>
+      <label><input type="checkbox" id="agc" checked> Automatisk forsterkning (hjelper ved svak stemme)</label>
+    </div>
+    <div class="card">
+      <h2>Egne fraser</h2>
+      <p class="hint">Legg til fraser han faktisk bruker: navn på familie og venner, steder, favorittmat, ting han ofte trenger å si. Skriv én frase per linje.</p>
+      <textarea id="customPh" placeholder="Hei, jeg heter …&#10;Kan du hjelpe meg med …"></textarea>
+      <div class="row"><button class="btn pri" id="btnAddPh">Legg til fraser</button></div>
+      <div class="row"><button class="btn" id="btnCustomFirst">Vis egne fraser først</button></div>
+      <div class="hint" id="phInfo"></div>
+    </div>
+    <div class="card">
+      <h2>Lagring</h2>
+      <div class="hint" id="storeInfo"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal"><div class="sheet">
+  <h2>Rett tekst</h2>
+  <p class="hint">Skriv nøyaktig det han sa i opptaket.</p>
+  <textarea id="modalText"></textarea>
+  <div class="row"><button class="btn" id="modalCancel">Avbryt</button><button class="btn ok" id="modalOk">Lagre</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= Fraser ================= */
+const BASE_PHRASES = `
+Hei
+Hei, jeg heter
+Hvordan har du det?
+Jeg har det bra, takk.
+Takk skal du ha.
+Unnskyld.
+Ja.
+Nei.
+Kanskje.
+Jeg vet ikke.
+Kan du gjenta det?
+Kan du snakke litt saktere?
+Jeg forstod ikke.
+Vent litt.
+Et øyeblikk.
+Ha det bra.
+Vi sees i morgen.
+God morgen.
+God natt.
+Velkommen.
+Jeg har cerebral parese.
+Jeg snakker litt utydelig, men jeg forstår alt du sier.
+Les det som står på skjermen min.
+Jeg bruker en app som skriver det jeg sier.
+Jeg trenger hjelp.
+Kan du hjelpe meg?
+Jeg trenger ikke hjelp, takk.
+Jeg er sulten.
+Jeg er tørst.
+Jeg er trøtt.
+Jeg har vondt.
+Jeg har vondt i magen.
+Jeg har vondt i hodet.
+Jeg må på toalettet.
+Hvor er toalettet?
+Ring en lege.
+Ring nødnummeret.
+Jeg trenger medisinen min.
+Jeg er allergisk.
+Det går fint.
+Det er ikke noe problem.
+Jeg liker det.
+Jeg liker det ikke.
+Det var veldig godt.
+Det var kjempefint.
+Så hyggelig.
+Hva heter du?
+Hvor kommer du fra?
+Jeg kommer fra Norge.
+Jeg bor i
+Jeg er på ferie.
+Jeg skal til Thailand.
+Jeg skal reise til Bangkok.
+Hvor ligger hotellet?
+Jeg bor på hotellet.
+Jeg vil gjerne sjekke inn.
+Jeg vil gjerne sjekke ut.
+Har dere et rom med heis?
+Er det trapper der?
+Er det tilgjengelig for rullestol?
+Hvor er stranda?
+Hvor er nærmeste butikk?
+Hvor er apoteket?
+Hvor er sykehuset?
+Hvor er flyplassen?
+Når går flyet?
+Jeg vil gjerne ha en taxi.
+Kan du kjøre meg til hotellet?
+Hvor mye koster det?
+Det er for dyrt.
+Kan jeg betale med kort?
+Jeg vil gjerne betale.
+Kan jeg få regningen?
+Kan jeg få menyen?
+Jeg vil gjerne ha vann.
+Jeg vil gjerne ha en kaffe.
+Jeg vil gjerne ha en brus.
+Jeg vil gjerne ha en øl.
+Ikke sterk mat, takk.
+Litt sterk er greit.
+Jeg spiser ikke kjøtt.
+Jeg vil ha kylling.
+Jeg vil ha ris.
+Jeg vil ha nudler.
+Jeg vil ha fisk.
+Kan jeg få et sugerør?
+Kan du skjære opp maten for meg?
+Det smakte veldig godt.
+Hva er klokka?
+Hvilken dag er det i dag?
+Hva skal vi gjøre i dag?
+Skal vi gå en tur?
+Skal vi spise?
+Skal vi se på TV?
+Jeg vil hjem.
+Jeg vil hvile litt.
+Jeg vil bade.
+Det er varmt.
+Det er kaldt.
+Det regner.
+Sola skinner.
+Jeg trenger solkrem.
+Jeg trenger skygge.
+Kan du skru på viften?
+Kan du skru på aircondition?
+Kan du åpne vinduet?
+Kan du lukke døra?
+Kan du ta et bilde av oss?
+Kan du lade telefonen min?
+Batteriet er nesten tomt.
+Hvor er laderen min?
+Hvor er lommeboka mi?
+Hvor er passet mitt?
+Jeg har mistet telefonen min.
+Mamma
+Pappa
+Bror
+Søster
+Venn
+Kjæreste
+Jeg er glad i deg.
+Jeg savner deg.
+Ring meg senere.
+Send meg en melding.
+Jeg ringer deg i kveld.
+Gratulerer med dagen.
+God tur.
+Lykke til.
+Kos deg.
+Det var morsomt.
+Det var kjedelig.
+Jeg er enig.
+Jeg er ikke enig.
+Det er riktig.
+Det er feil.
+Jeg mener noe annet.
+Hør på meg.
+Vent, jeg er ikke ferdig.
+Jeg skal si noe.
+null
+en
+to
+tre
+fire
+fem
+seks
+sju
+åtte
+ni
+ti
+tjue
+femti
+hundre
+tusen
+mandag
+tirsdag
+onsdag
+torsdag
+fredag
+lørdag
+søndag
+i dag
+i morgen
+i går
+om morgenen
+om kvelden
+Klokka er ti.
+Vi møtes klokka tre.
+Om fem minutter.
+Om en time.
+venstre
+høyre
+rett fram
+opp
+ned
+her
+der
+Stopp.
+Kom hit.
+Gå litt fortere.
+Gå litt saktere.
+Kan du skyve rullestolen?
+Kan du hjelpe meg å sette meg ned?
+Kan du hjelpe meg å reise meg?
+Jeg vil sitte her.
+Det er fint her.
+Bangkok
+Phuket
+Pattaya
+Thailand
+Norge
+Oslo
+Hva betyr det på thai?
+Kan du oversette?
+Jeg snakker ikke thai.
+Snakker du engelsk?
+Fotball er gøy.
+Jeg liker musikk.
+Skru opp lyden.
+Skru ned lyden.
+Spill en sang.
+Hva skjer?
+Hva synes du?
+Fortell meg mer.
+Det skjønner jeg.
+Det visste jeg ikke.
+Hvorfor det?
+Hvor skal vi?
+Hvem kommer?
+Når kommer du?
+Hvor lenge blir du?
+Jeg kommer snart.
+Jeg er straks ferdig.
+Tusen takk for hjelpen.
+`.trim().split("\n").map(s=>s.trim()).filter(Boolean);
+
+/* ================= Lagring (IndexedDB) ================= */
+let db = null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open("taleopptak",1);
+    r.onupgradeneeded = ()=>{
+      const d = r.result;
+      if(!d.objectStoreNames.contains("clips")) d.createObjectStore("clips",{keyPath:"id",autoIncrement:true});
+      if(!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
+    };
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function tx(store,mode,fn){
+  return new Promise((res,rej)=>{
+    const t = db.transaction(store,mode); const s = t.objectStore(store);
+    let out; const r = fn(s); if(r) r.onsuccess=()=>{out=r.result};
+    t.oncomplete=()=>res(out); t.onerror=()=>rej(t.error);
+  });
+}
+const kvGet = k=>tx("kv","readonly",s=>s.get(k));
+const kvSet = (k,v)=>tx("kv","readwrite",s=>s.put(v,k));
+const clipAdd = c=>tx("clips","readwrite",s=>s.add(c));
+const clipPut = c=>tx("clips","readwrite",s=>s.put(c));
+const clipDel = id=>tx("clips","readwrite",s=>s.delete(id));
+const clipAll = ()=>tx("clips","readonly",s=>s.getAll());
+
+/* ================= Tilstand ================= */
+const st = { phrases:[], custom:[], idx:0, speaker:"", micId:"", agc:true, customFirst:false, clipsMeta:[] };
+async function loadState(){
+  st.custom = (await kvGet("custom")) || [];
+  st.idx = (await kvGet("idx")) || 0;
+  st.speaker = (await kvGet("speaker")) || "";
+  st.micId = (await kvGet("micId")) || "";
+  const agc = await kvGet("agc"); st.agc = agc===undefined ? true : agc;
+  st.customFirst = !!(await kvGet("customFirst"));
+  buildPhrases();
+}
+function buildPhrases(){
+  const seen = new Set(); const out=[];
+  const order = st.customFirst ? [...st.custom, ...BASE_PHRASES] : [...BASE_PHRASES, ...st.custom];
+  for(const p of order){ const k=p.toLowerCase(); if(!seen.has(k)){seen.add(k); out.push(p);} }
+  st.phrases = out;
+  if(st.idx>=out.length) st.idx = 0;
+}
+async function refreshClips(){
+  const all = await clipAll();
+  st.clipsMeta = all.map(c=>({id:c.id,text:c.text,prompt:c.prompt,dur:c.dur,created:c.created,kind:c.kind}));
+  document.getElementById("hdrCount").textContent = all.length + " opptak";
+}
+
+/* ================= Lyd ================= */
+const TARGET_SR = 16000;
+let ac=null, stream=null, srcNode=null, proc=null, recording=false, chunks=[], meterEl=null, hintEl=null, peakMax=0, rmsSum=0, rmsN=0;
+let wakeLock=null;
+
+async function startMic(){
+  try{
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); }
+    const constraints = { audio:{
+      deviceId: st.micId ? {exact:st.micId} : undefined,
+      echoCancellation:false, noiseSuppression:false, autoGainControl:st.agc, channelCount:1 } };
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==="suspended") await ac.resume();
+    if(srcNode) try{srcNode.disconnect()}catch(e){}
+    if(proc) try{proc.disconnect()}catch(e){}
+    srcNode = ac.createMediaStreamSource(stream);
+    proc = ac.createScriptProcessor(4096,1,1);
+    proc.onaudioprocess = e=>{
+      const d = e.inputBuffer.getChannelData(0);
+      let s=0, pk=0;
+      for(let i=0;i<d.length;i++){ const v=d[i]; s+=v*v; const a=v<0?-v:v; if(a>pk) pk=a; }
+      const rms = Math.sqrt(s/d.length);
+      if(meterEl) meterEl.style.width = Math.min(100, Math.round(Math.sqrt(rms)*180)) + "%";
+      if(recording){ chunks.push(new Float32Array(d)); if(pk>peakMax) peakMax=pk; rmsSum+=rms; rmsN++; }
+    };
+    srcNode.connect(proc); proc.connect(ac.destination);
+    document.getElementById("micCard").style.display="none";
+    ["btnRec1","btnRec2"].forEach(id=>document.getElementById(id).disabled=false);
+    await listMics();
+    try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+    try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){}
+    toast("Mikrofonen er klar");
+  }catch(err){
+    toast("Fikk ikke tilgang til mikrofonen: " + err.message);
+  }
+}
+async function listMics(){
+  try{
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    const sel = document.getElementById("micSel");
+    sel.innerHTML = '<option value="">Standard</option>' + devs.map(d=>`<option value="${d.deviceId}">${esc(d.label||"Mikrofon")}</option>`).join("");
+    sel.value = st.micId;
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", async ()=>{
+  if(document.visibilityState==="visible" && stream){
+    try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){}
+    if(ac && ac.state==="suspended") ac.resume();
+  }
+});
+
+function beginRec(meter,hint){
+  chunks=[]; peakMax=0; rmsSum=0; rmsN=0; recording=true; meterEl=meter; hintEl=hint;
+  hint.className="hint"; hint.textContent="Tar opp … snakk nå";
+}
+function endRec(){
+  recording=false;
+  const sr = ac.sampleRate;
+  let n=0; for(const c of chunks) n+=c.length;
+  const all = new Float32Array(n); let o=0; for(const c of chunks){ all.set(c,o); o+=c.length; }
+  let pcm = resample(all, sr, TARGET_SR);
+  pcm = trimSilence(pcm, TARGET_SR);
+  const dur = pcm.length/TARGET_SR;
+  const avg = rmsN? rmsSum/rmsN : 0;
+  let q = {level:"ok", msg:`Lagret (${dur.toFixed(1)} s)`};
+  if(dur < 0.3) q = {level:"bad", msg:"Opptaket ble for kort, prøv igjen."};
+  else if(peakMax >= 0.99) q = {level:"warn", msg:"Lyden ble overstyrt. Flytt mikrofonen litt unna munnen."};
+  else if(peakMax < 0.05) q = {level:"warn", msg:"Veldig svak lyd. Sjekk at mikrofonen sitter nær munnviken."};
+  return {wav: encodeWAV(pcm, TARGET_SR), dur, q, avg};
+}
+function resample(input, from, to){
+  if(from===to) return input;
+  const ratio = from/to, outLen = Math.floor(input.length/ratio), out = new Float32Array(outLen);
+  for(let i=0;i<outLen;i++){
+    const start = Math.floor(i*ratio), end = Math.min(input.length, Math.floor((i+1)*ratio));
+    let s=0, c=0; for(let j=start;j<end;j++){ s+=input[j]; c++; }   // enkel lavpass via snitt
+    out[i] = c? s/c : input[start]||0;
+  }
+  return out;
+}
+function trimSilence(pcm, sr){
+  const win = Math.floor(sr*0.02); const n = Math.floor(pcm.length/win);
+  if(n<3) return pcm;
+  const e = new Float32Array(n); let mx=0;
+  for(let i=0;i<n;i++){ let s=0; for(let j=0;j<win;j++){ const v=pcm[i*win+j]; s+=v*v; } e[i]=Math.sqrt(s/win); if(e[i]>mx) mx=e[i]; }
+  const thr = Math.max(0.004, mx*0.06);
+  let a=0; while(a<n && e[a]<thr) a++;
+  let b=n-1; while(b>a && e[b]<thr) b--;
+  if(a>=b) return pcm;
+  const pad = Math.floor(sr*0.35);
+  return pcm.slice(Math.max(0,a*win-pad), Math.min(pcm.length,(b+1)*win+pad));
+}
+function encodeWAV(pcm, sr){
+  const buf = new ArrayBuffer(44 + pcm.length*2), v = new DataView(buf);
+  const ws=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  ws(0,"RIFF"); v.setUint32(4,36+pcm.length*2,true); ws(8,"WAVE"); ws(12,"fmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true);
+  v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); ws(36,"data"); v.setUint32(40,pcm.length*2,true);
+  let o=44; for(let i=0;i<pcm.length;i++,o+=2){ const s=Math.max(-1,Math.min(1,pcm[i])); v.setInt16(o, s<0? s*0x8000 : s*0x7FFF, true); }
+  return new Blob([buf],{type:"audio/wav"});
+}
+let player=null;
+function play(blob){
+  try{ if(player){ player.pause(); URL.revokeObjectURL(player.src); } }catch(e){}
+  player = new Audio(URL.createObjectURL(blob)); player.play().catch(()=>toast("Kunne ikke spille av"));
+}
+
+/* ================= Fraser-fanen ================= */
+const $ = id=>document.getElementById(id);
+let lastClipId = null;
+function takesFor(p){ return st.clipsMeta.filter(c=>c.kind==="frase" && c.prompt===p).length; }
+function renderPhrase(){
+  const p = st.phrases[st.idx] || "";
+  $("phText").textContent = p;
+  $("phIdx").textContent = `Frase ${st.idx+1} av ${st.phrases.length}`;
+  const t = takesFor(p); $("phTakes").textContent = t===1 ? "1 opptak av denne" : `${t} opptak av denne`;
+  const done = new Set(st.clipsMeta.filter(c=>c.kind==="frase").map(c=>c.prompt));
+  $("phProg").style.width = (100*st.phrases.filter(x=>done.has(x)).length/Math.max(1,st.phrases.length)) + "%";
+  const has = lastClipId!==null;
+  $("btnPlay1").disabled = !has; $("btnRedo1").disabled = !has; $("btnEdit1").disabled = !has;
+}
+async function go(delta){
+  if(recording) return;
+  st.idx = (st.idx + delta + st.phrases.length) % st.phrases.length;
+  lastClipId = null; $("hint1").textContent=""; await kvSet("idx",st.idx); renderPhrase();
+}
+$("btnPrev").onclick = ()=>go(-1);
+$("btnNext").onclick = ()=>go(1);
+$("btnRec1").onclick = async ()=>{
+  const b = $("btnRec1");
+  if(!recording){ beginRec($("meter1"),$("hint1")); b.textContent="■ Stopp"; b.classList.add("stop"); return; }
+  b.textContent="● Ta opp"; b.classList.remove("stop");
+  const r = endRec(); const h=$("hint1"); h.className="hint "+(r.q.level==="ok"?"":r.q.level); h.textContent=r.q.msg;
+  if(r.q.level==="bad") return;
+  const p = st.phrases[st.idx];
+  lastClipId = await clipAdd({kind:"frase", prompt:p, text:p, wav:r.wav, dur:r.dur, created:Date.now(), speaker:st.speaker, exported:false});
+  await refreshClips(); renderPhrase();
+};
+$("btnPlay1").onclick = async ()=>{ const c = await tx("clips","readonly",s=>s.get(lastClipId)); if(c) play(c.wav); };
+$("btnRedo1").onclick = async ()=>{ if(lastClipId===null) return; await clipDel(lastClipId); lastClipId=null; await refreshClips(); $("hint1").textContent="Siste opptak slettet"; renderPhrase(); };
+$("btnEdit1").onclick = ()=>editText(lastClipId);
+
+/* ================= Fri tale ================= */
+let freeRec = null;
+$("btnRec2").onclick = ()=>{
+  const b=$("btnRec2");
+  if(!recording){ beginRec($("meter2"),$("hint2")); b.textContent="■ Stopp"; b.classList.add("stop"); return; }
+  b.textContent="● Ta opp"; b.classList.remove("stop");
+  const r=endRec(); const h=$("hint2"); h.className="hint "+(r.q.level==="ok"?"":r.q.level);
+  if(r.q.level==="bad"){ h.textContent=r.q.msg; return; }
+  freeRec=r; h.textContent = r.q.level==="ok" ? `Tatt opp (${r.dur.toFixed(1)} s). Skriv hva han sa og trykk Lagre.` : r.q.msg;
+  $("btnPlay2").disabled=false; $("btnDel2").disabled=false; $("btnSave2").disabled=false; $("freeText").focus();
+};
+$("btnPlay2").onclick = ()=>{ if(freeRec) play(freeRec.wav); };
+$("btnDel2").onclick = ()=>{ freeRec=null; $("btnPlay2").disabled=true; $("btnDel2").disabled=true; $("btnSave2").disabled=true; $("hint2").textContent="Forkastet"; };
+$("btnSave2").onclick = async ()=>{
+  if(!freeRec) return;
+  const text = $("freeText").value.trim();
+  await clipAdd({kind:"fri", prompt:"", text, wav:freeRec.wav, dur:freeRec.dur, created:Date.now(), speaker:st.speaker, exported:false});
+  freeRec=null; $("freeText").value=""; $("btnPlay2").disabled=true; $("btnDel2").disabled=true; $("btnSave2").disabled=true;
+  $("hint2").textContent = text ? "Lagret ✓" : "Lagret uten tekst – husk å fylle inn under «Opptak».";
+  await refreshClips();
+};
+
+/* ================= Liste ================= */
+async function renderList(){
+  await refreshClips();
+  const list = [...st.clipsMeta].sort((a,b)=>b.created-a.created);
+  const missing = list.filter(c=>!c.text).length;
+  const mins = list.reduce((s,c)=>s+(c.dur||0),0)/60;
+  $("listSum").textContent = `${list.length} opptak · ${mins.toFixed(1)} minutter tale` + (missing? ` · ${missing} mangler tekst`:"");
+  $("clipList").innerHTML = list.map(c=>`
+    <div class="clip">
+      <button class="ic" data-play="${c.id}">▶</button>
+      <div class="t ${c.text?"":"missing"}">${c.text?esc(c.text):"(mangler tekst)"}
+        <small>${new Date(c.created).toLocaleString("no-NO")} · ${(c.dur||0).toFixed(1)} s${c.kind==="fri"?' <span class="pill">fri tale</span>':""}${c.prompt && c.text!==c.prompt?' <span class="pill">rettet</span>':""}</small></div>
+      <button class="ic" data-edit="${c.id}">✎</button>
+      <button class="ic" data-del="${c.id}">🗑</button>
+    </div>`).join("") || '<p class="hint">Ingen opptak ennå.</p>';
+}
+$("clipList").addEventListener("click", async e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.play){ const c=await tx("clips","readonly",s=>s.get(+b.dataset.play)); if(c) play(c.wav); }
+  if(b.dataset.edit){ editText(+b.dataset.edit); }
+  if(b.dataset.del){
+    if(b.dataset.armed){ await clipDel(+b.dataset.del); if(lastClipId===+b.dataset.del) lastClipId=null; renderList(); toast("Slettet"); }
+    else { b.dataset.armed="1"; b.textContent="✓?"; b.style.background="#fde2e0"; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent="🗑"; b.style.background=""; } },2500); toast("Trykk igjen for å slette"); }
+  }
+});
+
+/* ================= Rett tekst ================= */
+let editId=null;
+async function editText(id){
+  if(id===null||id===undefined) return;
+  const c = await tx("clips","readonly",s=>s.get(id)); if(!c) return;
+  editId=id; $("modalText").value=c.text||""; $("modal").classList.add("on"); setTimeout(()=>$("modalText").focus(),50);
+}
+$("modalCancel").onclick = ()=>$("modal").classList.remove("on");
+$("modalOk").onclick = async ()=>{
+  const c = await tx("clips","readonly",s=>s.get(editId));
+  if(c){ c.text=$("modalText").value.trim(); await clipPut(c); }
+  $("modal").classList.remove("on"); await refreshClips();
+  if($("tab-list").classList.contains("on")) renderList(); else renderPhrase();
+  toast("Tekst lagret");
+};
+
+/* ================= Eksport (ZIP) ================= */
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c = CRC_T[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files){ // files: [{name, data:Uint8Array}]
+  const enc = new TextEncoder(); const parts=[]; const central=[]; let offset=0;
+  const d = new Date(); const dt = ((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)) & 0xFFFF;
+  const dd = (((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()) & 0xFFFF;
+  for(const f of files){
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+    h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,crc,true); h.setUint32(18,sz,true); h.setUint32(22,sz,true);
+    h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+    parts.push(h.buffer, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true);
+    c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,crc,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true);
+    c.setUint16(28,nm.length,true); c.setUint16(30,0,true); c.setUint16(32,0,true); c.setUint16(34,0,true); c.setUint16(36,0,true);
+    c.setUint32(38,0,true); c.setUint32(42,offset,true);
+    central.push(c.buffer, nm);
+    offset += 30 + nm.length + sz;
+  }
+  let cSize=0; for(const p of central) cSize += p.byteLength;
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true);
+  e.setUint32(12,cSize,true); e.setUint32(16,offset,true);
+  return new Blob([...parts, ...central, e.buffer],{type:"application/zip"});
+}
+const csvQ = s=>'"'+String(s).replace(/"/g,'""')+'"';
+$("btnExport").onclick = async ()=>{
+  const info=$("expInfo"); info.textContent="Pakker opptak …";
+  try{
+    const all = (await clipAll()).filter(c=>c.text);
+    if(!all.length){ info.textContent="Ingen opptak med tekst å eksportere ennå."; return; }
+    const spk = (st.speaker||"taler").toLowerCase().replace(/[^a-z0-9]+/g,"_");
+    const files=[]; const rows=["file_name,transcription,speaker,kind,prompt,duration_s,created"]; const jsonl=[];
+    for(const c of all){
+      const name = `audio/${spk}_${String(c.id).padStart(5,"0")}.wav`;
+      files.push({name, data:new Uint8Array(await c.wav.arrayBuffer())});
+      rows.push([name,c.text,c.speaker||"",c.kind,c.prompt||"",(c.dur||0).toFixed(2),new Date(c.created).toISOString()].map(csvQ).join(","));
+      jsonl.push(JSON.stringify({file_name:name, transcription:c.text, speaker:c.speaker||"", kind:c.kind, prompt:c.prompt||"", duration_s:+(c.dur||0).toFixed(2)}));
+    }
+    const enc = new TextEncoder();
+    files.push({name:"metadata.csv", data:enc.encode("﻿"+rows.join("\n")+"\n")});
+    files.push({name:"metadata.jsonl", data:enc.encode(jsonl.join("\n")+"\n")});
+    files.push({name:"LES_MEG.txt", data:enc.encode(`Treningsdata for personlig talegjenkjenning\nTaler: ${st.speaker||"-"}\nAntall opptak: ${all.length}\nFormat: WAV, 16 kHz, mono, 16-bit\nmetadata.csv er i Hugging Face "audiofolder"-format (file_name, transcription).\nEksportert: ${new Date().toLocaleString("no-NO")}\n`)});
+    const blob = makeZip(files);
+    const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,"-");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`taleopptak_${spk}_${stamp}.zip`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    const mins = all.reduce((s,c)=>s+(c.dur||0),0)/60;
+    info.textContent = `Lastet ned ${all.length} opptak (${mins.toFixed(1)} min, ${(blob.size/1048576).toFixed(1)} MB).`;
+    await kvSet("lastExport",Date.now());
+  }catch(err){ info.textContent = "Feil ved eksport: "+err.message; }
+};
+
+/* ================= Innstillinger ================= */
+$("speaker").onchange = async e=>{ st.speaker=e.target.value.trim(); await kvSet("speaker",st.speaker); };
+$("micSel").onchange = async e=>{ st.micId=e.target.value; await kvSet("micId",st.micId); if(stream) startMic(); };
+$("agc").onchange = async e=>{ st.agc=e.target.checked; await kvSet("agc",st.agc); if(stream) startMic(); };
+$("btnAddPh").onclick = async ()=>{
+  const lines = $("customPh").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!lines.length) return;
+  st.custom = [...st.custom, ...lines]; await kvSet("custom",st.custom); buildPhrases(); $("customPh").value="";
+  renderSettings(); renderPhrase(); toast(`${lines.length} fraser lagt til`);
+};
+$("btnCustomFirst").onclick = async ()=>{ st.customFirst=!st.customFirst; await kvSet("customFirst",st.customFirst); buildPhrases(); st.idx=0; await kvSet("idx",0); renderSettings(); renderPhrase(); };
+async function renderSettings(){
+  $("speaker").value = st.speaker; $("agc").checked = st.agc;
+  $("phInfo").textContent = `${BASE_PHRASES.length} innebygde fraser + ${st.custom.length} egne.`;
+  $("btnCustomFirst").textContent = st.customFirst ? "Vis innebygde fraser først" : "Vis egne fraser først";
+  try{
+    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+    const pers = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    const le = await kvGet("lastExport");
+    $("storeInfo").textContent = (est? `Brukt: ${(est.usage/1048576).toFixed(1)} MB. `:"") + (pers? "Lagringen er beskyttet mot automatisk sletting. ":"Lagringen er ikke beskyttet – eksporter ofte. ") + (le? `Sist eksportert: ${new Date(le).toLocaleString("no-NO")}.`:"Aldri eksportert.");
+  }catch(e){}
+}
+
+/* ================= Faner, hjelpere ================= */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  if(recording) return toast("Stopp opptaket først");
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on", s.id==="tab-"+b.dataset.tab));
+  if(b.dataset.tab==="list") renderList();
+  if(b.dataset.tab==="set") renderSettings();
+  if(b.dataset.tab==="rec") renderPhrase();
+});
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+let toastT=null;
+function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),2600); }
+$("btnMic").onclick = startMic;
+
+(async function init(){
+  if(!window.isSecureContext){ $("micCard").innerHTML='<h2>Må åpnes via https</h2><p>Mikrofonen virker bare når siden åpnes fra en https-adresse, ikke som en lokal fil.</p>'; }
+  try{ db = await openDB(); await loadState(); await refreshClips(); renderPhrase(); }
+  catch(err){ toast("Lagring er ikke tilgjengelig: "+err.message); }
+})();
+</script>
+</body>
+</html>
